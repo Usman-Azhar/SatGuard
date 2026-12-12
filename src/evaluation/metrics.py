@@ -120,6 +120,79 @@ def binary_metrics(y_true, y_pred, normal="normal"):
     }
 
 
+def detection_delays(windows, events, alert):
+    """Time from each event's start to the first alert on an overlapping window.
+
+    A window overlaps an event when the window starts before the event ends and
+    ends after the event starts. An event is missed when none of its
+    overlapping windows has alert True; its delay is then NaN. Alerts on
+    windows that do not overlap the event are ignored, so false alarms outside
+    events never count.
+
+    Returns a DataFrame with columns kind, class, detected, delay_seconds.
+    """
+    windows = windows.reset_index(drop=True)
+    alert = np.asarray(alert, dtype=bool)
+
+    rows = []
+    for _, event in events.iterrows():
+        # Boolean mask of the windows that overlap this event's time range.
+        overlaps = (
+            (windows["start_time"] < event["end_time"])
+            & (windows["end_time"] > event["start_time"])
+        )
+
+        # Keep only the overlapping windows that raised an alert.
+        alerted = windows[overlaps & alert]
+
+        if len(alerted) == 0:
+            # No alert inside the event: the event was missed.
+            delay = np.nan
+        else:
+            # The earliest alerting window is the detection point.
+            first_start = alerted["start_time"].min()
+            delay = max(0.0, float(first_start) - float(event["start_time"]))
+
+        rows.append({
+            "kind": event["kind"],
+            "class": event["class"],
+            "detected": bool(len(alerted) > 0),
+            "delay_seconds": delay,
+        })
+
+    return pd.DataFrame(
+        rows, columns=["kind", "class", "detected", "delay_seconds"]
+    )
+
+
+def delay_summary(df):
+    """Summarise a detection_delays table as a dictionary.
+
+    mean_delay and median_delay use detected events only (NaN when none were
+    detected). miss_rate is the share of events that were missed and n_events
+    is the total number of events.
+    """
+    n_events = len(df)
+    detected = df["detected"].to_numpy(dtype=bool)
+
+    # Delays of the detected events; missed events are NaN and left out.
+    delays = df.loc[detected, "delay_seconds"].to_numpy(dtype=float)
+
+    # An empty set of delays would warn, so average only when we have some.
+    mean_delay = float(delays.mean()) if len(delays) > 0 else np.nan
+    median_delay = float(np.median(delays)) if len(delays) > 0 else np.nan
+
+    # Miss rate is missed events divided by all events.
+    miss_rate = float((~detected).sum()) / float(n_events) if n_events > 0 else 0.0
+
+    return {
+        "mean_delay": mean_delay,
+        "median_delay": median_delay,
+        "miss_rate": miss_rate,
+        "n_events": n_events,
+    }
+
+
 def main():
     """Show the metrics on a tiny hand-checkable example."""
     classes = ["normal", "A", "B"]
@@ -129,6 +202,24 @@ def main():
     print(confusion(y_true, y_pred, classes))
     print(per_class_metrics(y_true, y_pred, classes).to_string(index=False))
     print(binary_metrics(y_true, y_pred, normal="normal"))
+
+    # Two events over eight 300-second windows; only windows 0, 3 and 6 alert.
+    windows = pd.DataFrame({
+        "window_id": range(8),
+        "start_time": [300 * i for i in range(8)],
+        "end_time": [300 * (i + 1) for i in range(8)],
+    })
+    events = pd.DataFrame({
+        "kind": ["flood", "freeze"],
+        "class": ["attack_flood", "fault_freeze_offset"],
+        "start_time": [600, 1500],
+        "end_time": [1200, 1800],
+    })
+    alert = np.array([True, False, False, True, False, False, True, False])
+
+    delays = detection_delays(windows, events, alert)
+    print(delays.to_string(index=False))
+    print(delay_summary(delays))
 
 
 if __name__ == "__main__":

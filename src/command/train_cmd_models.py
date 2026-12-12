@@ -36,7 +36,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest, RandomForestClassifier
-from sklearn.metrics import f1_score, precision_recall_fscore_support
+from sklearn.metrics import f1_score, precision_recall_fscore_support, roc_auc_score
 from sklearn.utils.class_weight import compute_sample_weight
 
 import config
@@ -132,7 +132,7 @@ def compare_on_val(models, X_val, y_val):
         pred = model.predict(X_val)
         attack_labels = [c for c in ATTACK_CLASSES if c in set(y_val) | set(pred)]
         p, r, f, s = precision_recall_fscore_support(
-            y_val, pred, labels=attack_labels, zero_division=0)
+            y_val, pred, labels=attack_labels, average=None, zero_division=0)
         for cls, pi, ri, fi, si in zip(attack_labels, p, r, f, s):
             rows.append(dict(model=name, cls=cls, precision=pi, recall=ri,
                              f1=fi, support=int(si)))
@@ -208,6 +208,18 @@ def run(tag):
         path = os.path.join(pred_dir, f'{ds}_cmd.csv')
         out.to_csv(path, index=False)
         print(f'[ok] {path} ({len(out)} rows)')
+
+        # Quick check for the report: does the Isolation Forest score replay
+        # windows higher than normal ones? (Most useful in the unseen tag.)
+        is_replay = data['label'].eq('attack_replay').to_numpy()
+        is_normal = data['label'].eq('normal').to_numpy()
+        if is_replay.any() and is_normal.any():
+            score = out['if_score_cmd'].to_numpy()
+            keep = is_replay | is_normal
+            auc = roc_auc_score(is_replay[keep], score[keep])
+            print(f'     if_score_cmd: replay mean {score[is_replay].mean():.3f}, '
+                  f'normal mean {score[is_normal].mean():.3f}, '
+                  f'AUC replay vs normal {auc:.3f}')
 
 
 def main():

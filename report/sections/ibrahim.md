@@ -113,7 +113,7 @@ To show whether machine learning actually helps, we compare the full system with
 1. Any raw telemetry channel, at any time step in the window, is more than 3 standard deviations away from its normal average.
 2. The number of commands in the window is higher than the 99th percentile of command counts in normal windows.
 
-The averages, standard deviations and command limit are all calculated from the training set only. On our data, the command limit came out as [FILL IN] commands per window.
+The averages, standard deviations and command limit are all calculated from the training set only. On our data, the command limit came out as 8 commands per window.
 
 This rule has a clear weakness. Satellite readings rise and fall naturally during each orbit, which makes the standard deviation large. As a result, many small faults stay inside the normal range and are missed. The digital twin avoids this by predicting what each reading should be at that point in the orbit.
 
@@ -123,6 +123,19 @@ All command models and the baseline learn only from the training set. The valida
 
 ## 5.6 Results of the command models
 
-[FILL IN after running on the real data. Use the table in results/tables/cmd_rf_vs_xgb_main.csv.]
+Table A shows how Random Forest and XGBoost did on the validation set for the two command attacks. These numbers were used only to choose the model. The final results of the full system on the test sets are reported in Section 7.
 
-On the validation set, Random Forest reached an average F1 of [FILL IN] and XGBoost reached [FILL IN] on the two command attacks, so [Random Forest / XGBoost] was kept.
+Table A. Command models on the validation set (main experiment)
+
+| Model | Flooding F1 | Replay F1 | Average F1 |
+|---|---|---|---|
+| Random Forest | 1.000 | 0.938 | 0.969 |
+| XGBoost | 1.000 | 0.909 | 0.955 |
+
+In the main experiment, both models found every flooding window. Random Forest was slightly better on replay, so it was kept. In the unseen experiment, where the training data has no replay attacks, only flooding could be compared. Here XGBoost found 15 of the 16 flooding windows (F1 0.968) and Random Forest found 14 (F1 0.933), so XGBoost was kept. The two models are close, and the better one depends on the data, which is why we compare them on the validation set instead of picking one in advance.
+
+The most important result of the command side is in the unseen experiment. The models never saw a replay attack during training, but the Isolation Forest still gave replay windows a clearly higher score than normal windows. On the test_replay set, the average score was 0.706 for replay windows and 0.445 for normal windows. The AUC was 0.973, which means that if we pick one replay window and one normal window at random, the replay window gets the higher score about 97 percent of the time. This shows that the Isolation Forest can catch a new kind of attack that the supervised models would miss.
+
+The fixed-threshold baseline did much worse. On the main test set it raised an alarm on only 34.4 percent of event windows, while also raising false alarms on 7.5 percent of normal windows. On the test_replay set it caught only 21.8 percent of replay windows. With noisier sensors, it raised more alarms, but most of the extra ones were false: on test_noise3 the false-alarm rate rose to 16.6 percent. This is because sensor noise crosses the fixed 3-standard-deviation limit even when nothing is wrong. These numbers are for the baseline only. The full comparison between the baseline and the complete system is in Section 7.
+
+All of these results come from simulated data, so they are higher than what would be expected on a real satellite.

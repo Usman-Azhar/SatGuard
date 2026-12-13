@@ -7,3 +7,4 @@ plotly
 streamlit
 joblib
 pytest
+shap==0.54.1

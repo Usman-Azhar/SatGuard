@@ -150,6 +150,18 @@ def run(tag):
         print(f"\n[{tag}] Scored {ds}: {len(output)} windows")
         print(output["pred_label"].value_counts().to_string())
 
+        explanation_path = os.path.join(
+            pred_dir,
+            f"{ds}_explanations_aug.csv",
+        )
+
+        output.attrs["explanations"].to_csv(
+            explanation_path,
+            index=False,
+        )
+
+        print(f"[H6] Explanations saved: {explanation_path}")
+
 
 def main():
     parser = argparse.ArgumentParser()

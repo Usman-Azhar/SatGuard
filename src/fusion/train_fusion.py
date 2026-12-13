@@ -3,7 +3,7 @@
 
 import argparse
 import os
-
+import shap
 import joblib
 import numpy as np
 import pandas as pd
@@ -132,6 +132,7 @@ def get_class_probabilities(model, X):
     return result
 
 
+
 def calculate_outputs(model, data, features, replay_threshold=None):
     X = data[features]
     probabilities = get_class_probabilities(model, X)
@@ -140,9 +141,7 @@ def calculate_outputs(model, data, features, replay_threshold=None):
         model.predict_proba(X).argmax(axis=1)
     ].astype(object)
 
-    # Unseen experiment: replay was excluded from validation.
-    # Detect it using the command Isolation Forest threshold
-    # calibrated exclusively on normal validation windows.
+    # Unseen experiment: detect replay using the calibrated threshold.
     replay_override = np.zeros(len(data), dtype=bool)
 
     if replay_threshold is not None:
@@ -151,13 +150,11 @@ def calculate_outputs(model, data, features, replay_threshold=None):
         )
         predicted[replay_override] = "attack_replay"
 
+    # H5 risk calculation (unchanged).
     normal_index = config.CLASSES.index("normal")
     risk = 100.0 * (1.0 - probabilities[:, normal_index])
-
-    # Replay override is treated as a high-risk detection.
     risk[replay_override] = 100.0
 
-    # H5 rule: high-confidence attack predictions must be High risk.
     for i, cls in enumerate(predicted):
         if cls in ATTACK_CLASSES:
             if replay_override[i]:
@@ -175,16 +172,66 @@ def calculate_outputs(model, data, features, replay_threshold=None):
         np.where(risk <= 70, "Medium", "High"),
     )
 
-    reasons = [
-        (
-            "Replay anomaly threshold exceeded"
-            if replay_override[i]
-            else f"Fusion model predicted {predicted[i]}"
-        )
-        for i in range(len(data))
-    ]
+    # H6: explain each prediction using class-specific SHAP values.
+    explainer = shap.TreeExplainer(model)
+    shap_values = explainer(X).values
 
-    return pd.DataFrame({
+    class_indices = {
+        cls: i for i, cls in enumerate(model.classes_)
+    }
+
+    reasons = []
+    explanation_rows = []
+
+    for i, cls in enumerate(predicted):
+        if replay_override[i]:
+            reasons.append("Replay anomaly threshold exceeded")
+            explanation_rows.append({
+                "window_id": data.iloc[i]["window_id"],
+                "pred_label": cls,
+                "top_features": "if_score_cmd",
+                "shap_values": "Replay threshold override",
+            })
+            continue
+
+        class_index = class_indices[cls]
+        contributions = shap_values[i, :, class_index]
+
+        # Select the three strongest positive contributors.
+        top_indices = np.argsort(contributions)[::-1][:3]
+        positive_indices = [
+            j for j in top_indices if contributions[j] > 0
+        ]
+
+        if not positive_indices:
+            positive_indices = np.argsort(
+                np.abs(contributions)
+            )[::-1][:3]
+
+        top_features = [
+            features[j] for j in positive_indices
+        ]
+
+        top_values = [
+            float(contributions[j]) for j in positive_indices
+        ]
+
+        reason = (
+            f"Prediction {cls}; influential features: "
+            + ", ".join(top_features)
+        )
+        reasons.append(reason)
+
+        explanation_rows.append({
+            "window_id": data.iloc[i]["window_id"],
+            "pred_label": cls,
+            "top_features": ", ".join(top_features),
+            "shap_values": ", ".join(
+                f"{v:.4f}" for v in top_values
+            ),
+        })
+
+    output = pd.DataFrame({
         "window_id": data["window_id"],
         "start_time": data["start_time"],
         "true_label": data["label"],
@@ -193,6 +240,10 @@ def calculate_outputs(model, data, features, replay_threshold=None):
         "risk_level": levels,
         "reason": reasons,
     })
+
+    output.attrs["explanations"] = pd.DataFrame(explanation_rows)
+
+    return output
 
 
 def run(tag):
@@ -287,6 +338,18 @@ def run(tag):
         print("\nRisk levels:")
         print(output["risk_level"].value_counts().to_string())
 
+                # H6: Save per-window SHAP explanations.
+        explanation_path = os.path.join(
+            pred_dir,
+            f"{ds}_explanations.csv",
+        )
+
+        output.attrs["explanations"].to_csv(
+            explanation_path,
+            index=False,
+        )
+
+        print(f"[H6] Explanations saved: {explanation_path}")
 
 def main():
     parser = argparse.ArgumentParser(

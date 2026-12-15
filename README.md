@@ -1,7 +1,10 @@
 # SAT-Guard
 
 CS351 Artificial Intelligence, semester project.
-Team: Usman Azhar (2024653), Ibrahim Gulzar (2024409), Haris Zafar (2024396).
+Team: 
+Usman Azhar (2024653)
+Ibrahim Gulzar (2024409) 
+Haris Zafar (2024396)
 
 ## Project summary
 SAT-Guard is a defensive AI system that watches satellite telemetry and command

@@ -1,0 +1,7 @@
+model,cls,precision,recall,f1,support
+random_forest,attack_flood,1.0,0.9090909090909091,0.9523809523809523,11
+random_forest,attack_replay,0.9375,0.9375,0.9375,16
+random_forest,macro_attack,,,0.9449404761904762,2700
+xgboost,attack_flood,1.0,1.0,1.0,11
+xgboost,attack_replay,0.8823529411764706,0.9375,0.9090909090909091,16
+xgboost,macro_attack,,,0.9545454545454546,2700

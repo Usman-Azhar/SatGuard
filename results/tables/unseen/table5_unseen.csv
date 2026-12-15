@@ -1,0 +1,4 @@
+detector,replay_windows,replay_recall
+full system,87,0.9425287356321839
+command Random Forest alone (p_replay>0.5),87,0.0
+command Isolation Forest alone (val threshold),87,0.9425287356321839

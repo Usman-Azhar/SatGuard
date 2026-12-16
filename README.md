@@ -21,6 +21,7 @@ and the physics is simplified, so scores are higher than real systems would give
 ## Setup
 ```
 python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt   # Windows
 source .venv/Scripts/activate      # Windows Git Bash (Linux/macOS: source .venv/bin/activate)
 pip install -r requirements.txt
 ```
@@ -34,7 +35,7 @@ python -m src.data.make_windows --all
 
 ## Run the whole pipeline
 ```
-python run_all.py                      # all stages
+python run_all.py                      # all stages (~12 minutes)
 python run_all.py --until make_residuals   # stop after one stage
 python run_all.py --list               # show stage names
 ```
@@ -43,30 +44,57 @@ Stages run in order and stop at the first failure. Tables go to
 Tags: `main` (train on train_all, fusion on val, test on test, test_noise2,
 test_noise3) and `unseen` (trained without replay, tested on test_replay, test).
 
+### Extra experiments (not part of run_all.py)
+The noise-augmented experiment and failure-case analysis used in the report run
+after the main pipeline:
+```
+python -m src.telemetry.noise_augmentation
+python -m src.telemetry.train_augmented
+python -m src.fusion.train_fusion_augmented --tag main
+python -m src.fusion.train_fusion_augmented --tag unseen
+python -m src.evaluation.failure_analysis
+python src/evaluation/compare_fusion.py     # optional unseen comparison printout
+```
+
 ## Tests
 ```
 pytest -q
 ```
 
-## Dashboard
+## Dashboard (Streamlit)
 ```
 streamlit run dashboard/app.py
 ```
-It needs the prediction files from the pipeline; without them it shows demo data.
+It reads `results/preds/<tag>/<ds>_final.csv` and `data/synth/<ds>/telemetry.csv`.
+Without prediction files it shows clearly marked demo data.
+
+## Raspberry Pi ground-station replay monitor
+`pi/ground_station.py` is a separate lightweight demo: it replays saved
+predictions from a final CSV window by window, prints them in the terminal and
+serves a small web page on port 8000. It uses only the Python standard library;
+the ML models are NOT running on the Pi.
+```
+python pi/ground_station.py --file results/preds/main/test_final.csv --speed 1 --limit 30 --port 8000
+# open http://localhost:8000  (on a Pi: python3 ground_station.py --file test_final.csv --speed 2 --port 8000)
+```
+Use `--limit` and `--start` for demos: replaying all 5,400 test windows at
+speed 2 would take about 3 hours.
 
 ## Folder structure
 ```
 config.py            shared constants and dataset settings
-run_all.py           runs the full pipeline
+run_all.py           runs the main pipeline
 src/data/            simulator, dataset generation, checks, windows
 src/twin/            digital twin training, residuals, residual check
 src/command/         command features, command models, baseline
-src/telemetry/       telemetry features, Isolation Forest, autoencoder
+src/telemetry/       telemetry features, Isolation Forest, autoencoder, noise augmentation
 src/fusion/          fusion classifier, risk score, explanations
-src/evaluation/      metrics, experiment tables, failure analysis
-dashboard/           Streamlit app
+src/evaluation/      metrics, experiment tables, failure analysis, comparison
+dashboard/           Streamlit dashboard
+pi/                  Raspberry Pi ground-station replay monitor
 tests/               pytest tests
-docs/, report/, slides/   documents
+report/              final report (SAT-Guard_Report.docx)
+docs/                AI-use disclosure
 data/ models/ results/preds/   generated, not committed
 ```
 
@@ -77,8 +105,9 @@ data/ models/ results/preds/   generated, not committed
   but was NOT used in this project.
 
 ## AI-assistance disclosure
-See `docs/AI_USE_DISCLOSURE.md` (to be completed and signed off by all members).
+See `docs/AI_USE_DISCLOSURE.md`.
 
 ## Group members
-Usman Azhar: data, digital twin, evaluation. Ibrahim Gulzar: command side,
-baseline, dashboard. Haris Zafar: telemetry models, fusion, explanations.
+Usman Azhar: data, digital twin, evaluation, Pi replay monitor. Ibrahim Gulzar:
+command side, baseline, dashboard. Haris Zafar: telemetry models, fusion,
+explanations.

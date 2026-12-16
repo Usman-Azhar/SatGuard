@@ -1,0 +1,7 @@
+true,normal,fault_freeze_offset,fault_battery_thermal,attack_flood,attack_replay,attack_fdi
+normal,4882,8,1,0,82,6
+fault_freeze_offset,29,38,1,0,1,4
+fault_battery_thermal,27,65,110,0,1,0
+attack_flood,2,0,0,0,43,0
+attack_replay,2,0,0,0,47,0
+attack_fdi,2,16,1,0,10,22

@@ -1,0 +1,16 @@
+label,pred_label,count
+fault_freeze_offset,normal,25
+fault_battery_thermal,attack_fdi,15
+fault_battery_thermal,normal,13
+attack_fdi,fault_battery_thermal,12
+normal,fault_battery_thermal,11
+fault_freeze_offset,attack_fdi,9
+attack_fdi,fault_freeze_offset,9
+fault_freeze_offset,fault_battery_thermal,7
+attack_replay,normal,3
+attack_fdi,normal,3
+attack_fdi,attack_flood,2
+attack_flood,normal,2
+normal,fault_freeze_offset,2
+fault_battery_thermal,fault_freeze_offset,1
+normal,attack_fdi,1

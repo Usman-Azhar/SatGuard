@@ -1,0 +1,14 @@
+window_id,label,pred_label,failure_type
+4,normal,fault_freeze_offset,normal -> fault_freeze_offset
+240,normal,attack_replay,normal -> attack_replay
+331,normal,attack_replay,normal -> attack_replay
+348,normal,attack_replay,normal -> attack_replay
+582,normal,attack_replay,normal -> attack_replay
+628,attack_replay,normal,attack_replay -> normal
+962,normal,attack_replay,normal -> attack_replay
+1057,attack_replay,normal,attack_replay -> normal
+1124,attack_replay,normal,attack_replay -> normal
+1639,attack_replay,normal,attack_replay -> normal
+1669,attack_replay,normal,attack_replay -> normal
+1716,normal,attack_replay,normal -> attack_replay
+1770,normal,attack_replay,normal -> attack_replay

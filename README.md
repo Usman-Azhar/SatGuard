@@ -73,8 +73,6 @@ data/ models/ results/preds/   generated, not committed
 - The ESA Anomalies Dataset (CC BY 3.0 IGO) was considered for a real-data test
   but was NOT used in this project.
 
-## AI-assistance disclosure
-See `docs/AI_USE_DISCLOSURE.md` (to be completed and signed off by all members).
 
 ## Group members
 Usman Azhar: data, digital twin, evaluation. Ibrahim Gulzar: command side,
